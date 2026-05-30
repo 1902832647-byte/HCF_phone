@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>户子接手机</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+
+  body {
+    background: #1a0a2e;
+    overflow: hidden;
+    font-family: 'Press Start 2P', monospace;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  #gameWrapper {
+    position: relative;
+    width: 390px;
+    height: 844px;
+    max-height: 100vh;
+    max-width: 100vw;
+    overflow: hidden;
+    background: linear-gradient(180deg, #0d0d2b 0%, #1a1040 40%, #2d1b5e 100%);
+  }
+
+  /* Pixel stars background */
+  .stars {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .star {
+    position: absolute;
+    background: white;
+    image-rendering: pixelated;
+    animation: twinkle 2s infinite;
+  }
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  /* Pixel grid floor */
+  #floor {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 80px;
+    background: repeating-linear-gradient(
+      90deg,
+      #2a1f5e 0px, #2a1f5e 20px,
+      #332470 20px, #332470 40px
+    );
+    border-top: 4px solid #7c5cbf;
+    z-index: 2;
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 70px;
+    background: rgba(10, 5, 30, 0.9);
+    border-bottom: 3px solid #7c5cbf;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    z-index: 10;
+  }
+
+  #scoreDisplay {
+    font-size: 9px;
+    color: #ffd700;
+    text-shadow: 0 0 10px #ffd700;
+    line-height: 1.8;
+  }
+
+  #timerDisplay {
+    font-size: 11px;
+    color: #ff6b9d;
+    text-shadow: 0 0 10px #ff6b9d;
+    text-align: right;
+  }
+
+  #timerDisplay.urgent {
+    color: #ff2020;
+    animation: blink 0.5s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* Score bar */
+  #scoreBarContainer {
+    position: absolute;
+    top: 70px;
+    left: 10px;
+    right: 10px;
+    height: 12px;
+    background: #1a0a2e;
+    border: 2px solid #7c5cbf;
+    z-index: 10;
+    image-rendering: pixelated;
+  }
+
+  #scoreBar {
+    height: 100%;
+    background: linear-gradient(90deg, #ff6b9d, #ffd700);
+    transition: width 0.3s;
+    image-rendering: pixelated;
+  }
+
+  /* Falling items */
+  .falling-item {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 0 8px rgba(255,255,255,0.3));
+    transition: none;
+  }
+
+  .falling-item .item-label {
+    font-size: 5px;
+    color: white;
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+
+  /* Player character */
+  #player {
+    position: absolute;
+    bottom: 80px;
+    width: 80px;
+    height: 110px;
+    z-index: 6;
+    cursor: grab;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #playerSprite {
+    width: 70px;
+    height: 90px;
+    image-rendering: pixelated;
+    object-fit: contain;
+  }
+
+  /* Bowl/basket */
+  #bowl {
+    width: 80px;
+    height: 18px;
+    background: linear-gradient(180deg, #c0a060 0%, #8b6a30 100%);
+    border: 3px solid #5a3f10;
+    border-radius: 0 0 40px 40px;
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    image-rendering: pixelated;
+  }
+
+  /* Dialog box */
+  #dialog {
+    position: absolute;
+    bottom: 200px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #f5f0e8;
+    border: 4px solid #333;
+    border-radius: 4px;
+    padding: 14px 18px;
+    z-index: 20;
+    width: 300px;
+    display: none;
+    image-rendering: pixelated;
+    box-shadow: 4px 4px 0 #333;
+  }
+
+  #dialog::before {
+    content: '💬';
+    position: absolute;
+    top: -20px;
+    left: 12px;
+    font-size: 16px;
+  }
+
+  #dialogText {
+    font-size: 8px;
+    color: #1a0a2e;
+    line-height: 1.8;
+    font-family: 'Press Start 2P', monospace;
+  }
+
+  #dialogClose {
+    display: block;
+    margin-top: 10px;
+    font-size: 7px;
+    color: #7c5cbf;
+    text-align: right;
+    cursor: pointer;
+  }
+
+  /* Score popup */
+  .score-popup {
+    position: absolute;
+    font-size: 14px;
+    font-family: 'Press Start 2P', monospace;
+    font-weight: bold;
+    z-index: 15;
+    pointer-events: none;
+    animation: floatUp 1s ease-out forwards;
+  }
+
+  .score-popup.plus { color: #00ff88; text-shadow: 0 0 10px #00ff88; }
+  .score-popup.minus { color: #ff4444; text-shadow: 0 0 10px #ff4444; }
+
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-60px); }
+  }
+
+  /* End screen */
+  #endScreen {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 0, 20, 0.95);
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    text-align: center;
+  }
+
+  #endTitle {
+    font-size: 13px;
+    color: #ffd700;
+    text-shadow: 0 0 20px #ffd700;
+    margin-bottom: 20px;
+    line-height: 2;
+  }
+
+  #endMessage {
+    font-size: 9px;
+    color: #e0d0ff;
+    line-height: 2;
+    margin-bottom: 24px;
+    max-width: 280px;
+  }
+
+  #endImage {
+    width: 180px;
+    height: 180px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    margin-bottom: 20px;
+    display: none;
+  }
+
+  #endEmoji {
+    font-size: 60px;
+    margin-bottom: 20px;
+    display: none;
+  }
+
+  #restartBtn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    padding: 14px 24px;
+    background: #7c5cbf;
+    color: white;
+    border: 3px solid #a07ee8;
+    cursor: pointer;
+    box-shadow: 4px 4px 0 #3a2070;
+    transition: transform 0.1s;
+  }
+
+  #restartBtn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 #3a2070;
+  }
+
+  /* Start screen */
+  #startScreen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #0d0d2b 0%, #2d1b5e 100%);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    text-align: center;
+  }
+
+  #startTitle {
+    font-size: 14px;
+    color: #ffd700;
+    text-shadow: 0 0 20px #ffd700, 0 0 40px #ffd700;
+    margin-bottom: 8px;
+    line-height: 2.2;
+    animation: glow 2s infinite;
+  }
+
+  @keyframes glow {
+    0%, 100% { text-shadow: 0 0 20px #ffd700; }
+    50% { text-shadow: 0 0 40px #ffd700, 0 0 60px #ffaa00; }
+  }
+
+  #startSubtitle {
+    font-size: 7px;
+    color: #c0a0ff;
+    margin-bottom: 30px;
+    line-height: 2;
+  }
+
+  #startPlayerImg {
+    width: 100px;
+    height: 130px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    margin-bottom: 24px;
+  }
+
+  #startBtn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    padding: 16px 28px;
+    background: #ff6b9d;
+    color: white;
+    border: 3px solid #ff9dbf;
+    cursor: pointer;
+    box-shadow: 4px 4px 0 #8b2050;
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+
+  #startRules {
+    font-size: 6px;
+    color: #8888cc;
+    margin-top: 20px;
+    line-height: 2.5;
+  }
+
+  .rule-apple { color: #00ff88; }
+  .rule-android { color: #ff6b6b; }
+
+  /* Pixel effect on catch */
+  @keyframes catchFlash {
+    0% { filter: brightness(3); }
+    100% { filter: brightness(1); }
+  }
+
+  .catch-flash {
+    animation: catchFlash 0.2s ease-out;
+  }
+
+  /* Scanline effect */
+  #scanlines {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 25;
+  }
+</style>
+</head>
+<body>
+<div id="gameWrapper">
+  <div class="stars" id="stars"></div>
+  <div id="scanlines"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="scoreDisplay">
+      <div>SCORE</div>
+      <div id="scoreValue">30</div>
+    </div>
+    <div id="timerDisplay">
+      <div>TIME</div>
+      <div id="timerValue">30</div>
+    </div>
+  </div>
+  <div id="scoreBarContainer">
+    <div id="scoreBar" style="width:30%"></div>
+  </div>
+
+  <!-- Floor -->
+  <div id="floor"></div>
+
+  <!-- Player -->
+  <div id="player">
+    <img id="playerSprite" src="/mnt/user-data/uploads/E34E018B-0A62-4941-827F-0F5176E903FC.png" alt="户子">
+    <div id="bowl"></div>
+  </div>
+
+  <!-- Dialog -->
+  <div id="dialog">
+    <div id="dialogText"></div>
+    <span id="dialogClose">[ 好的好的 ]</span>
+  </div>
+
+  <!-- Start Screen -->
+  <div id="startScreen">
+    <div id="startTitle">户子<br>接手机</div>
+    <div id="startSubtitle">相亲鄙视链 · 像素版</div>
+    <img id="startPlayerImg" src="/mnt/user-data/uploads/E34E018B-0A62-4941-827F-0F5176E903FC.png" alt="户子">
+    <button id="startBtn" onclick="startGame()">▶ 开始游戏</button>
+    <div id="startRules">
+      <div class="rule-apple">🍎 苹果手机 → +20分</div>
+      <div class="rule-android">🤖 安卓手机 → -30分</div>
+      <div>初始分数 30分 · 倒计时30秒</div>
+      <div>拖动户子接手机！</div>
+    </div>
+  </div>
+
+  <!-- End Screen -->
+  <div id="endScreen">
+    <div id="endTitle"></div>
+    <img id="endImage" alt="结局图">
+    <div id="endEmoji"></div>
+    <div id="endMessage"></div>
+    <button id="restartBtn" onclick="restartGame()">▶ 再来一局</button>
+  </div>
+</div>
+
+<script>
+  // ===== GAME STATE =====
+  let score = 30;
+  let timeLeft = 30;
+  let gameRunning = false;
+  let timerInterval = null;
+  let spawnInterval = null;
+  let fallingItems = [];
+  let dialogOpen = false;
+  let playerX = 195;
+  let isDragging = false;
+  let dragOffsetX = 0;
+  let gameWrapper = document.getElementById('gameWrapper');
+
+  const GAME_WIDTH = 390;
+  const PLAYER_WIDTH = 80;
+  const BOWL_WIDTH = 80;
+
+  const dialogs = [
+    "什么手机？",
+    "什么学历？",
+    "你多大了？",
+    "你爸妈\n干什么的？",
+    "两个人工资\n加起来多少？",
+    "我对你\n没有恶意啊",
+    "没事的\n不着急",
+    "苦日子\n还在后面",
+  ];
+
+  // ===== PIXEL STARS =====
+  function createStars() {
+    const container = document.getElementById('stars');
+    for (let i = 0; i < 60; i++) {
+      const star = document.createElement('div');
+      star.className = 'star';
+      const size = [1, 2, 2, 2, 4][Math.floor(Math.random() * 5)];
+      star.style.width = size + 'px';
+      star.style.height = size + 'px';
+      star.style.left = Math.random() * 100 + '%';
+      star.style.top = Math.random() * 60 + '%';
+      star.style.animationDelay = Math.random() * 2 + 's';
+      star.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+      container.appendChild(star);
+    }
+  }
+
+  // ===== PLAYER DRAG =====
+  const player = document.getElementById('player');
+
+  function getWrapperRect() {
+    return gameWrapper.getBoundingClientRect();
+  }
+
+  function clampPlayerX(x) {
+    return Math.max(PLAYER_WIDTH / 2, Math.min(GAME_WIDTH - PLAYER_WIDTH / 2, x));
+  }
+
+  function setPlayerX(x) {
+    playerX = clampPlayerX(x);
+    player.style.left = (playerX - PLAYER_WIDTH / 2) + 'px';
+  }
+
+  player.addEventListener('touchstart', (e) => {
+    if (!gameRunning || dialogOpen) return;
+    isDragging = true;
+    const rect = getWrapperRect();
+    const touch = e.touches[0];
+    dragOffsetX = touch.clientX - rect.left - playerX;
+    e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!isDragging || !gameRunning) return;
+    const rect = getWrapperRect();
+    const touch = e.touches[0];
+    const newX = touch.clientX - rect.left - dragOffsetX;
+    setPlayerX(newX);
+    e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('touchend', () => { isDragging = false; });
+
+  // Mouse fallback
+  player.addEventListener('mousedown', (e) => {
+    if (!gameRunning || dialogOpen) return;
+    isDragging = true;
+    const rect = getWrapperRect();
+    dragOffsetX = e.clientX - rect.left - playerX;
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!isDragging || !gameRunning) return;
+    const rect = getWrapperRect();
+    const newX = e.clientX - rect.left - dragOffsetX;
+    setPlayerX(newX);
+  });
+
+  document.addEventListener('mouseup', () => { isDragging = false; });
+
+  // ===== SPAWN ITEMS =====
+  function spawnItem() {
+    if (!gameRunning || dialogOpen) return;
+
+    const isApple = Math.random() < 0.45;
+    const item = document.createElement('div');
+    item.className = 'falling-item';
+
+    const wrapperScale = gameWrapper.clientWidth / GAME_WIDTH;
+    const x = 40 + Math.random() * (GAME_WIDTH - 80);
+    item.style.left = (x - 30) + 'px';
+    item.style.top = '90px';
+
+    if (isApple) {
+      item.innerHTML = `<img src="/mnt/user-data/uploads/E7BCEB18-40EF-46CA-8216-53B10C761139.png" style="width:50px;height:50px;object-fit:contain;image-rendering:pixelated;">`;
+      item.dataset.type = 'apple';
+    } else {
+      item.innerHTML = `<img src="/mnt/user-data/uploads/225D875F-3340-40B8-B04D-219E2140E5B1.png" style="width:50px;height:50px;object-fit:contain;image-rendering:pixelated;">`;
+      item.dataset.type = 'android';
+    }
+
+    item.dataset.x = x;
+    item.dataset.y = 90;
+    item.dataset.speed = (3 + Math.random() * 2).toFixed(2);
+    gameWrapper.appendChild(item);
+    fallingItems.push(item);
+  }
+
+  // ===== GAME LOOP =====
+  let lastTime = 0;
+  let animId = null;
+
+  function gameLoop(ts) {
+    if (!gameRunning) return;
+    const dt = Math.min(ts - lastTime, 50);
+    lastTime = ts;
+
+    const wrapperH = gameWrapper.clientHeight;
+    const FLOOR_Y = wrapperH - 80 - 110; // floor height + player height
+
+    fallingItems = fallingItems.filter(item => {
+      let y = parseFloat(item.dataset.y);
+      const speed = parseFloat(item.dataset.speed);
+      y += speed * (dt / 16);
+      item.dataset.y = y;
+      item.style.top = y + 'px';
+
+      // Check catch
+      const itemX = parseFloat(item.dataset.x);
+      const bowlLeft = playerX - BOWL_WIDTH / 2;
+      const bowlRight = playerX + BOWL_WIDTH / 2;
+      const catchY = FLOOR_Y - 10;
+
+      if (y + 50 >= catchY && y < catchY + 30) {
+        if (itemX >= bowlLeft && itemX <= bowlRight) {
+          // Caught!
+          const type = item.dataset.type;
+          item.remove();
+          onCatch(type, itemX, catchY);
+          return false;
+        }
+      }
+
+      if (y > wrapperH) {
+        item.remove();
+        return false;
+      }
+
+      return true;
+    });
+
+    animId = requestAnimationFrame(gameLoop);
+  }
+
+  function onCatch(type, x, y) {
+    const isApple = type === 'apple';
+    const delta = isApple ? 20 : -30;
+    score = Math.max(0, score + delta);
+    updateScoreDisplay();
+
+    // Flash player
+    player.classList.remove('catch-flash');
+    void player.offsetWidth;
+    player.classList.add('catch-flash');
+
+    // Score popup
+    const popup = document.createElement('div');
+    popup.className = 'score-popup ' + (delta > 0 ? 'plus' : 'minus');
+    popup.textContent = (delta > 0 ? '+' : '') + delta;
+    popup.style.left = x + 'px';
+    popup.style.top = (y - 30) + 'px';
+    gameWrapper.appendChild(popup);
+    setTimeout(() => popup.remove(), 1000);
+
+    // Show dialog
+    showDialog();
+  }
+
+  function updateScoreDisplay() {
+    document.getElementById('scoreValue').textContent = score;
+    const pct = Math.min(100, Math.max(0, score));
+    document.getElementById('scoreBar').style.width = pct + '%';
+  }
+
+  // ===== DIALOG =====
+  let usedDialogs = [];
+
+  function showDialog() {
+    if (dialogOpen) return;
+    dialogOpen = true;
+
+    // Pause spawning
+    clearInterval(spawnInterval);
+    fallingItems.forEach(i => { i.dataset.paused = '1'; });
+
+    if (usedDialogs.length >= dialogs.length) usedDialogs = [];
+    const remaining = dialogs.filter((_, i) => !usedDialogs.includes(i));
+    const idx = dialogs.indexOf(remaining[Math.floor(Math.random() * remaining.length)]);
+    usedDialogs.push(idx);
+    const text = dialogs[idx];
+
+    const dialog = document.getElementById('dialog');
+    document.getElementById('dialogText').textContent = text;
+    dialog.style.display = 'block';
+
+    // Auto close after 2s
+    setTimeout(closeDialog, 2000);
+  }
+
+  document.getElementById('dialogClose').addEventListener('click', closeDialog);
+  document.getElementById('dialog').addEventListener('click', closeDialog);
+
+  function closeDialog() {
+    if (!dialogOpen) return;
+    dialogOpen = false;
+    document.getElementById('dialog').style.display = 'none';
+
+    if (gameRunning) {
+      spawnInterval = setInterval(spawnItem, 1200);
+    }
+  }
+
+  // ===== TIMER =====
+  function startTimer() {
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      const timerEl = document.getElementById('timerValue');
+      timerEl.textContent = timeLeft;
+      if (timeLeft <= 10) {
+        document.getElementById('timerDisplay').classList.add('urgent');
+      }
+      if (timeLeft <= 0) {
+        endGame();
+      }
+    }, 1000);
+  }
+
+  // ===== END GAME =====
+  function endGame() {
+    gameRunning = false;
+    clearInterval(timerInterval);
+    clearInterval(spawnInterval);
+    cancelAnimationFrame(animId);
+    fallingItems.forEach(i => i.remove());
+    fallingItems = [];
+
+    const endScreen = document.getElementById('endScreen');
+    const endTitle = document.getElementById('endTitle');
+    const endMessage = document.getElementById('endMessage');
+    const endImage = document.getElementById('endImage');
+    const endEmoji = document.getElementById('endEmoji');
+
+    endImage.style.display = 'none';
+    endEmoji.style.display = 'none';
+
+    if (score >= 100) {
+      // Ending 1: Sam's Club membership
+      endTitle.textContent = '恭喜通过\n审核！';
+      endTitle.style.color = '#ffd700';
+      endImage.src = '/mnt/user-data/uploads/2D5E9BD6-5A67-478E-8B21-20EAA84EE01B.png';
+      endImage.style.display = 'block';
+      endMessage.textContent = '奖励山姆会员卡一张\n好日子在后头！';
+    } else if (score >= 50) {
+      // Ending 2: Toilet
+      endTitle.textContent = '还算\n凑合...';
+      endTitle.style.color = '#88aaff';
+      endEmoji.textContent = '🪠🚽';
+      endEmoji.style.display = 'block';
+      endMessage.textContent = '送去上海通马桶🪠🚽\n加油吧！';
+    } else {
+      // Ending 3: speechless
+      endTitle.textContent = '令人咋舌';
+      endTitle.style.color = '#ff4444';
+      endEmoji.textContent = '😶';
+      endEmoji.style.display = 'block';
+      endMessage.textContent = '最终得分: ' + score + '分';
+    }
+
+    endScreen.style.display = 'flex';
+  }
+
+  // ===== START / RESTART =====
+  function startGame() {
+    document.getElementById('startScreen').style.display = 'none';
+    score = 30;
+    timeLeft = 30;
+    dialogOpen = false;
+    usedDialogs = [];
+    updateScoreDisplay();
+    document.getElementById('timerValue').textContent = '30';
+    document.getElementById('timerDisplay').classList.remove('urgent');
+    setPlayerX(GAME_WIDTH / 2);
+    gameRunning = true;
+    lastTime = performance.now();
+    animId = requestAnimationFrame(gameLoop);
+    spawnInterval = setInterval(spawnItem, 1200);
+    startTimer();
+  }
+
+  function restartGame() {
+    document.getElementById('endScreen').style.display = 'none';
+    score = 30;
+    timeLeft = 30;
+    dialogOpen = false;
+    usedDialogs = [];
+    updateScoreDisplay();
+    document.getElementById('timerValue').textContent = '30';
+    document.getElementById('timerDisplay').classList.remove('urgent');
+    setPlayerX(GAME_WIDTH / 2);
+    fallingItems.forEach(i => i.remove());
+    fallingItems = [];
+    gameRunning = true;
+    lastTime = performance.now();
+    animId = requestAnimationFrame(gameLoop);
+    spawnInterval = setInterval(spawnItem, 1200);
+    startTimer();
+  }
+
+  // ===== SCALE WRAPPER =====
+  function scaleWrapper() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const scaleX = w / 390;
+    const scaleY = h / 844;
+    const scale = Math.min(scaleX, scaleY);
+    gameWrapper.style.transform = `scale(${scale})`;
+    gameWrapper.style.transformOrigin = 'center center';
+  }
+
+  window.addEventListener('resize', scaleWrapper);
+  scaleWrapper();
+
+  // Init
+  createStars();
+  setPlayerX(GAME_WIDTH / 2);
+</script>
+</body>
+</html>
